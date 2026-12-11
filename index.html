@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Power Query</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-accent-red: #E05353;
+            --color-accent-green: #2FA76B;
+            --color-bg-warm: #f7f3e9;
+            --color-blue: #0E61AC;
+            --color-orange: #E07B39;
+            --color-text-dark: #2D1B3E;
+            --color-text-medium: #4A3B2E;
+            --code-bg: #1E2433;
+            --code-text: #E1E6FF;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: radial-gradient(circle at 30% 40%, rgba(255, 255, 255, 0.45) 0%, #f7f3e9 70%);
+            font-family: 'Quicksand', 'PingFang SC', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            font-weight: 500;
+            letter-spacing: 0.01em;
+            cursor: auto;
+        }
+
+        .presentation {
+            position: relative;
+            width: 92vw;
+            max-width: 1250px;
+            height: 88vh;
+            max-height: 820px;
+            z-index: 2;
+            display: flex;
+            flex-direction: row;
+            background: transparent;
+            overflow: hidden;
+        }
+
+        .top-right-controls {
+            position: fixed;
+            top: 0.5rem;
+            right: 0.5rem;
+            z-index: 200;
+            font-family: 'Quicksand', 'PingFang SC', 'Hiragino Sans', sans-serif;
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: #0E61AC;
+            background: transparent;
+            padding: 0.35rem 0.6rem;
+            border: none;
+            box-shadow: none;
+            letter-spacing: 0.03em;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            border-radius: 0;
+        }
+
+        .page-progress {
+            display: inline-block;
+            width: 60px;
+            height: 3px;
+            background: rgba(14, 97, 172, 0.15);
+            border-radius: 1.5px;
+            overflow: hidden;
+            vertical-align: middle;
+        }
+        .page-progress-fill {
+            display: block;
+            height: 100%;
+            width: 0%;
+            background: var(--color-blue);
+            border-radius: 1.5px;
+            transition: width 0.3s;
+        }
+
+        #tocToggle {
+            cursor: pointer;
+            font-size: inherit;
+            color: #0E61AC;
+            background: transparent;
+            padding: 0.15rem 0.5rem;
+            border-radius: 1rem;
+            transition: 0.2s;
+            pointer-events: auto;
+            border: none;
+            line-height: 1;
+        }
+        #tocToggle:hover { background: rgba(14, 97, 172, 0.15); }
+
+        .nav-btn {
+            background: transparent;
+            border: none;
+            color: #0E61AC;
+            font-size: 1.5rem;
+            font-weight: 700;
+            cursor: pointer;
+            padding: 0.3rem 0.6rem;
+            line-height: 1;
+            transition: color 0.2s;
+            font-family: inherit;
+        }
+        .nav-btn:hover { color: #1478C8; }
+        .nav-btn:focus { outline: none; }
+
+        #tocPanel {
+            position: fixed;
+            top: 3.2rem;
+            right: 2rem;
+            z-index: 300;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 0.8rem;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+            padding: 0.6rem 0.2rem;
+            min-width: 220px;
+            display: none;
+            pointer-events: auto;
+            max-height: 60vh;
+            overflow-y: auto;
+            border: none;
+        }
+        #tocPanel.active { display: block; }
+        #tocPanel::-webkit-scrollbar { width: 4px; }
+        #tocPanel::-webkit-scrollbar-track { background: transparent; }
+        #tocPanel::-webkit-scrollbar-thumb { background: rgba(14, 97, 172, 0.3); border-radius: 2px; }
+        .toc-item {
+            display: block;
+            width: 100%;
+            text-align: left;
+            padding: 0.4rem 1rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #2D1B3E;
+            background: transparent;
+            border: none;
+            border-radius: 0.3rem;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background 0.15s;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .toc-item:hover { background: rgba(14, 97, 172, 0.08); color: #0E61AC; }
+        .toc-item.current { color: #0E61AC; background: rgba(14, 97, 172, 0.12); font-weight: 700; }
+
+        .content { flex: 1; position: relative; overflow: hidden; }
+        .slides-viewport { width: 100%; height: 100%; position: relative; }
+
+        .slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            opacity: 0;
+            transform: scale(0.97);
+            transition: opacity 0.75s cubic-bezier(0.4, 0, 0.2, 1),
+                        transform 0.75s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 1;
+        }
+        .slide.active {
+            opacity: 1;
+            transform: scale(1);
+            pointer-events: auto;
+            z-index: 10;
+        }
+        .slide.exit {
+            opacity: 0;
+            transform: scale(1.03);
+            z-index: 5;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .slide { transform: none !important; transition: opacity 0.4s ease !important; }
+            .slide.exit { transform: none !important; opacity: 0; }
+        }
+
+        .page-title-block {
+            flex-shrink: 0;
+            padding: 0.8rem 2.5rem 0.3rem 2.5rem;
+            margin-bottom: 0;
+        }
+        .page-title {
+            font-family: 'Quicksand', 'PingFang SC', 'Hiragino Sans', sans-serif;
+            font-size: clamp(2rem, 3.5vw, 2.5rem);
+            font-weight: 800;
+            line-height: 1.2;
+            letter-spacing: -0.01em;
+            margin-bottom: 0.2rem;
+            color: #0E61AC;
+        }
+        .page-subtitle {
+            font-size: 1rem;
+            font-weight: 500;
+            color: #6b6b6b;
+            letter-spacing: 0.3px;
+            margin-top: 0.05rem;
+        }
+        .content-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.3rem 2.5rem 0.8rem 2.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .content-area::-webkit-scrollbar { width: 4px; }
+        .content-area::-webkit-scrollbar-track { background: transparent; }
+        .content-area::-webkit-scrollbar-thumb { background: rgba(14, 97, 172, 0.3); border-radius: 2px; }
+        .highlight-bar {
+            flex-shrink: 0;
+            margin: 0.3rem 2.5rem 2.8rem 2.5rem;
+            padding: 0.5rem 0;
+            font-size: 0.9rem;
+            color: #6b6b6b;
+            font-style: italic;
+            line-height: 1.4;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            border: none;
+            background: transparent;
+            border-radius: 0;
+        }
+        .highlight-bar::before {
+            content: '';
+            display: block;
+            width: 60px;
+            height: 4px;
+            background: #0E61AC;
+            border-radius: 2px;
+        }
+        .center-content .slide-title-big {
+            font-family: 'Quicksand', 'PingFang SC', 'Hiragino Sans', sans-serif;
+            font-size: clamp(3rem, 5vw, 4.5rem);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            margin-bottom: 0.4rem;
+            color: #0E61AC;
+        }
+        .subtitle {
+            font-size: 1.2rem;
+            font-weight: 500;
+            color: #5C4D3C;
+            margin-bottom: 1rem;
+            letter-spacing: 0.4px;
+        }
+        .cover-icon { display: inline-block; animation: float 3s ease-in-out infinite; }
+        .cover-icon:nth-child(2) { animation-delay: 0.3s; }
+        .cover-icon:nth-child(3) { animation-delay: 0.6s; }
+        .cover-icon:nth-child(4) { animation-delay: 0.9s; }
+        @keyframes float {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+            100% { transform: translateY(0); }
+        }
+        @media (prefers-reduced-motion: reduce) { .cover-icon { animation: none; } }
+        .cover-info-grid { display: flex; gap: 1.5rem; margin-top: 1.2rem; flex-wrap: wrap; justify-content: center; }
+        .cover-info-item {
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 0.8rem;
+            padding: 0.8rem 1.2rem;
+            text-align: center;
+            min-width: 120px;
+            border: 1px solid rgba(14, 97, 172, 0.12);
+        }
+        .cover-info-item .info-icon { font-size: 1.8rem; display: block; margin-bottom: 0.3rem; }
+        .cover-info-item .info-label { font-size: 0.8rem; color: #5C4D3C; font-weight: 500; }
+        .cover-info-item .info-value { font-size: 1rem; font-weight: 700; color: #0E61AC; }
+        .split-layout { display: flex; gap: 1.2rem; flex: 0 0 auto; min-height: 0; align-items: stretch; }
+        .split-left { flex: 0 0 60%; max-width: 60%; display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; align-items: flex-start; }
+        .split-right { flex: 0 0 40%; max-width: 40%; display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; }
+        .magazine-block { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.2rem 0; }
+        .magazine-title {
+            font-family: 'Quicksand', 'PingFang SC', 'Hiragino Sans', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #1E1B4B;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .magazine-icon { font-size: 1.6rem; flex-shrink: 0; }
+        .magazine-list { list-style: none; padding-left: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+        .magazine-list li {
+            font-size: 0.95rem; color: #2D1B3E; font-weight: 500; display: flex; align-items: baseline; gap: 0.5rem; line-height: 1.5;
+        }
+        .magazine-list li::before { content: "▸"; color: #0E61AC; font-size: 0.8rem; flex-shrink: 0; opacity: 0.9; }
+        .magazine-desc { font-size: 0.9rem; color: #4A3B2E; font-weight: 500; line-height: 1.6; margin-top: 0.2rem; }
+        .magazine-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; margin-top: 0.3rem; }
+        .case-box {
+            background: rgba(255, 255, 255, 0.8); border-radius: 0.6rem; padding: 0.5rem 0.8rem;
+            border: 1px solid rgba(14, 97, 172, 0.18); border-left: 3px solid #0E61AC;
+            display: flex; flex-direction: column; justify-content: center; gap: 0.35rem;
+            box-shadow: 0 2px 6px rgba(80, 50, 30, 0.04); transition: all 0.25s ease; flex: 1; position: relative;
+        }
+        .case-box:hover {
+            box-shadow: 0 4px 12px rgba(14, 97, 172, 0.08);
+            border-color: rgba(14, 97, 172, 0.35); border-left-color: #1478C8; transform: translateY(-1px);
+        }
+        .case-title { font-size: 1.05rem; font-weight: 700; color: #0E61AC; display: flex; align-items: center; gap: 0.4rem; }
+        .case-icon { font-size: 1.2rem; flex-shrink: 0; }
+        .case-scenario { font-size: 0.9rem; color: #4A3B2E; line-height: 1.5; font-weight: 500; }
+        .case-steps-mini { list-style: none; display: flex; flex-direction: column; gap: 0.25rem; padding-left: 0; }
+        .case-steps-mini li { font-size: 0.85rem; color: #2D1B3E; font-weight: 500; display: flex; align-items: baseline; gap: 0.5rem; line-height: 1.5; }
+        .case-steps-mini li::before { content: "✦"; color: #0E61AC; font-size: 0.7rem; flex-shrink: 0; opacity: 0.8; }
+        .result-preview {
+            margin-top: 0.25rem; background: rgba(255, 255, 255, 0.85); border-radius: 0.4rem; padding: 0.35rem 0.6rem;
+            display: flex; align-items: center; justify-content: center; gap: 0.4rem; font-size: 0.85rem;
+            color: #0E61AC; font-weight: 600; border: 1px dashed rgba(14, 97, 172, 0.25);
+        }
+        .code-panel { background: var(--code-bg); border-radius: 0.6rem; border: 1px solid rgba(14, 97, 172, 0.25); overflow: hidden; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08); }
+        .code-section { position: relative; display: flex; border-bottom: 1px solid rgba(255, 255, 255, 0.05); transition: background 0.2s; min-height: 2.8rem; }
+        .code-section:last-child { border-bottom: none; }
+        .code-section:hover { background: rgba(255, 255, 255, 0.02); }
+        .code-line-number { width: 2rem; min-width: 2rem; background: rgba(14, 97, 172, 0.15); color: rgba(200, 180, 240, 0.7); font-family: 'Fira Code', 'Cascadia Code', 'Consolas', 'Menlo', monospace; font-size: 0.7rem; display: flex; align-items: center; justify-content: center; font-weight: 600; border-right: 1px solid rgba(255, 255, 255, 0.06); user-select: none; }
+        .code-body { flex: 1; padding: 0.6rem 3rem 0.6rem 0.9rem; display: flex; flex-direction: column; gap: 0.25rem; }
+        .code-comment { font-size: 0.7rem; color: #8A9BB5; font-weight: 400; font-family: 'Quicksand', 'PingFang SC', 'Hiragino Sans', sans-serif; opacity: 0.9; margin-bottom: 0.1rem; }
+        .code-text { font-family: 'Fira Code', 'Cascadia Code', 'Consolas', 'Menlo', monospace; font-size: 0.8rem; color: var(--code-text); line-height: 1.5; white-space: pre-wrap; word-break: break-all; user-select: text; cursor: text; }
+        .copy-btn-mini { position: absolute; top: 0.4rem; right: 0.6rem; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.15); color: #C8B8F0; font-size: 0.7rem; padding: 0.2rem 0.5rem; border-radius: 0.6rem; cursor: pointer; transition: 0.2s; font-weight: 600; font-family: 'Quicksand', 'PingFang SC', 'Hiragino Sans', sans-serif; }
+        .copy-btn-mini:hover { background: rgba(14, 97, 172, 0.5); border-color: #0E61AC; color: #fff; }
+        .code-arrow-label { font-weight: 800; color: #0E61AC; font-size: 1rem; margin-bottom: 0.4rem; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; text-align: center; }
+        .arrow-down-icon { font-size: 1.1rem; line-height: 1; }
+        .steps-grid-h { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+        .step-card-h { background: rgba(255, 255, 255, 0.7); border-radius: 0.5rem; padding: 0.5rem 0.5rem; border: 1px solid rgba(14, 97, 172, 0.12); text-align: center; font-weight: 600; color: #0E61AC; font-size: 0.9rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02); transition: all 0.25s ease; font-family: 'Quicksand', 'PingFang SC', 'Hiragino Sans', sans-serif; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; }
+        .step-card-h:hover { transform: translateY(-1px); border-color: #0E61AC; box-shadow: 0 3px 8px rgba(14, 97, 172, 0.08); background: rgba(255, 255, 255, 0.9); }
+        .step-num { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: #0E61AC; color: #fff; font-weight: 700; font-size: 0.8rem; }
+        .arrow-down { text-align: center; color: #0E61AC; font-size: 0.9rem; line-height: 1; opacity: 0.7; margin: -0.2rem 0; }
+        .arrow-down svg { width: 0.9rem; height: 0.9rem; }
+        .correspond-row { display: flex; align-items: center; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px dashed rgba(14, 97, 172, 0.12); }
+        .correspond-row:last-child { border-bottom: none; }
+        .correspond-left { flex: 1; text-align: right; color: #2D1B3E; font-weight: 500; font-size: 0.95rem; line-height: 1.5; }
+        .correspond-mid { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
+        .correspond-arrow { font-size: 2rem; color: #0E61AC; font-weight: 700; line-height: 1; }
+        .correspond-right { flex: 1; color: #111111; font-weight: 600; font-size: 0.95rem; line-height: 1.5; }
+        .flow-section-title { font-size: 0.9rem; font-weight: 700; color: #0E61AC; margin-bottom: 0.4rem; letter-spacing: 0.03em; text-align: center;  padding-bottom: 0.25rem; }
+        .m-compare-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 0.3rem; border-radius: 0.6rem; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03); }
+        .m-compare-table th { background: rgba(14, 97, 172, 0.1); color: #0E61AC; font-weight: 700; padding: 0.4rem 0.8rem; text-align: left; font-size: 0.8rem; }
+        .m-compare-table td { padding: 0.3rem 0.8rem; border-bottom: 1px solid rgba(14, 97, 172, 0.08); color: #2D1B3E; font-size: 0.8rem; }
+        .m-compare-table tr:hover td { background: rgba(14, 97, 172, 0.03); }
+        .m-code-cell { font-family: 'Fira Code', 'Cascadia Code', 'Consolas', 'Menlo', monospace; font-size: 0.7rem; color: #1A1A2E; background: rgba(26, 26, 46, 0.04); border-radius: 0.3rem; padding: 0.15rem 0.35rem; display: inline-block; }
+        .let-in-block { background: var(--code-bg); border-radius: 0.6rem; padding: 0.7rem 0.9rem; font-family: 'Fira Code', 'Cascadia Code', 'Consolas', 'Menlo', monospace; font-size: 0.8rem; color: #D8CCFF; line-height: 1.6; white-space: pre-wrap; border: 1px solid rgba(14, 97, 172, 0.3); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1); text-align: left; cursor: text; }
+        .hl-kw { color: #c792ea; font-weight: 600; }
+        .hl-func { color: #82aaff; }
+        .hl-str { color: #c3e88d; }
+        .hl-cmt { color: #6B7A90; font-style: italic; }
+        .debug-tip-card { background: rgba(255, 255, 255, 0.7); border-radius: 0.4rem; padding: 0.5rem 0.8rem; border-left: 3px solid #E07B39; margin-top: 0.3rem; font-size: 0.85rem; color: #4A3B2E; line-height: 1.5; }
+        .debug-tip-card strong { color: #E07B39; }
+        .join-graphic-container { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-start; }
+        .join-item { display: flex; align-items: center; gap: 0.4rem; background: rgba(255, 255, 255, 0.7); border-radius: 0.4rem; padding: 0.3rem 0.5rem; border: 1px solid rgba(14, 97, 172, 0.12); font-size: 0.8rem; font-weight: 600; color: #2D1B3E; min-width: 120px; }
+        .join-item svg { flex-shrink: 0; }
+        .join-label { white-space: nowrap; }
+        .mini-flow { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.6rem; flex-wrap: wrap; }
+        .mini-flow-item { background: rgba(14, 97, 172, 0.08); padding: 0.3rem 0.7rem; border-radius: 0.4rem; font-weight: 600; color: #0E61AC; font-size: 0.9rem; white-space: nowrap; border: 1px solid rgba(14, 97, 172, 0.15); }
+        .mini-flow-item.highlight-step { background: rgba(14, 97, 172, 0.18); border-color: #0E61AC; box-shadow: 0 0 8px rgba(14, 97, 172, 0.2); font-weight: 700; }
+        .mini-flow-arrow { color: #0E61AC; font-weight: 700; font-size: 1.2rem; }
+        .graphic-box { display: flex; align-items: center; gap: 0.5rem; background: rgba(255, 255, 255, 0.6); padding: 0.3rem 0.8rem; border-radius: 0.4rem; border: 1px solid rgba(14, 97, 172, 0.2); font-size: 0.9rem; color: #0E61AC; font-weight: 600; }
+        .svg-icon { vertical-align: middle; display: inline-block; }
+        .quiz-container { display: flex; flex-direction: column; align-items: center; width: 100%; }
+        .quiz-question { font-size: 1.1rem; font-weight: 700; color: #0E61AC; margin-bottom: 0.8rem; }
+        .quiz-option { background: rgba(255, 255, 255, 0.7); border-radius: 0.5rem; padding: 0.6rem 1rem; margin: 0.4rem 0; border: 1px solid rgba(14, 97, 172, 0.2); font-size: 0.95rem; font-weight: 600; color: #2D1B3E; max-width: 400px; width: 100%; cursor: pointer; transition: 0.2s; text-align: center; }
+        .quiz-option:hover { background: rgba(14, 97, 172, 0.08); border-color: #0E61AC; }
+        .quiz-option.selected { background: rgba(14, 97, 172, 0.15); }
+        .quiz-option.correct { border-color: var(--color-accent-green); color: var(--color-accent-green); }
+        .quiz-option.wrong { border-color: var(--color-accent-red); color: var(--color-accent-red); }
+        .quiz-result { margin-top: 0.8rem; font-weight: 700; font-size: 1rem; }
+        #easterEggBtn { cursor: pointer; padding: 0.5rem 1.5rem; font-size: 1rem; border: 1px solid rgba(14, 97, 172, 0.3); border-radius: 0.5rem; background: rgba(255, 255, 255, 0.8); color: #0E61AC; font-weight: 600; transition: 0.2s; }
+        #easterEggBtn:hover { background: rgba(14, 97, 172, 0.1); }
+        .easter-facts-grid { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 1.2rem; }
+        .fact-card { background: rgba(255,255,255,0.8); border-radius: 0.6rem; padding: 0.8rem 1rem; border: 1px solid rgba(14,97,172,0.15); text-align: center; flex: 1 1 180px; max-width: 220px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .fact-card .fact-icon { font-size: 2rem; display: block; margin-bottom: 0.3rem; }
+        .fact-card .fact-text { font-size: 0.85rem; color: #2D1B3E; line-height: 1.4; }
+        .hidden-quiz { display: none; margin-top: 1rem; }
+        .triple-layout { display: flex; gap: 1.2rem; flex: 1; min-height: 0; align-items: stretch; }
+        .triple-col { flex: 1; display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; }
+        .timeline { position: relative; padding-left: 1.5rem; border-left: 2px solid rgba(14, 97, 172, 0.25); margin-top: 0.2rem; }
+        .timeline-item { position: relative; margin-bottom: 1.2rem; }
+        .timeline-item::before { content: ''; position: absolute; left: -1.85rem; top: 0.4rem; width: 10px; height: 10px; border-radius: 50%; background: #0E61AC; box-shadow: 0 0 0 3px rgba(14, 97, 172, 0.2); }
+        .timeline-year { font-weight: 700; color: #0E61AC; font-size: 0.95rem; margin-bottom: 0.2rem; }
+        .timeline-text { font-size: 0.85rem; color: #2D1B3E; font-weight: 500; line-height: 1.4; }
+        .flow-box { background: rgba(255, 255, 255, 0.65); border-radius: 0.5rem; padding: 0.6rem 0.8rem; border: 1px solid rgba(14, 97, 172, 0.15); display: flex; flex-direction: column; align-items: center; gap: 0.3rem; font-size: 0.85rem; color: #0E61AC; font-weight: 600; text-align: center; transition: all 0.2s; }
+        .flow-box:hover { background: rgba(255, 255, 255, 0.85); border-color: rgba(14, 97, 172, 0.35); box-shadow: 0 3px 8px rgba(14, 97, 172, 0.06); }
+        .flow-arrow-down { text-align: center; font-size: 1.2rem; color: #0E61AC; opacity: 0.7; margin: -0.2rem 0; }
+        .col-header-icon { font-size: 1.8rem; margin-bottom: 0.1rem; }
+        .col-title { font-family: 'Quicksand', 'PingFang SC', 'Hiragino Sans', sans-serif; font-size: 1.1rem; font-weight: 700; color: #1E1B4B; text-align: center; margin-bottom: 0.4rem; }
+        .col-note { font-size: 0.8rem; color: #5C4D3C; text-align: center; font-weight: 500; margin-top: 0.3rem; }
+        .advice-wrapper { display: flex; flex-direction: column; gap: 1.5rem; align-items: center; width: 100%; }
+        .advice-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2rem; width: 100%; max-width: 900px; }
+        .advice-card-new { background: rgba(255, 255, 255, 0.8); border-radius: 0.8rem; padding: 1.2rem 1.5rem; border: 1px solid rgba(14, 97, 172, 0.12); box-shadow: 0 4px 12px rgba(14, 97, 172, 0.06); display: flex; flex-direction: column; align-items: center; gap: 0.5rem; min-width: 150px; flex: 1 1 160px; transition: all 0.25s ease; text-align: center; }
+        .advice-card-new:hover { box-shadow: 0 8px 20px rgba(14, 97, 172, 0.12); transform: translateY(-3px); border-color: rgba(14, 97, 172, 0.35); }
+        .advice-card-new .advice-icon { font-size: 2.2rem; margin-bottom: 0.2rem; }
+        .advice-card-new .advice-title { font-weight: 700; color: #0E61AC; font-size: 1.1rem; font-family: 'Quicksand', 'PingFang SC', 'Hiragino Sans', sans-serif; }
+        .advice-card-new .advice-desc { font-weight: 500; color: #4A3B2E; font-size: 0.9rem; line-height: 1.4; }
+        .advice-summary-bar { background: rgba(14, 97, 172, 0.08); border-radius: 0.8rem; padding: 1rem 2rem; border: 1px solid rgba(14, 97, 172, 0.2); text-align: center; font-size: 1.05rem; font-weight: 700; color: #0E61AC; line-height: 1.6; max-width: 700px; width: 100%; }
+
+        .join-cards-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; width: 100%; }
+        .join-card {
+            background: rgba(255, 255, 255, 0.75); border-radius: 0.55rem; padding: 0.55rem 0.65rem;
+            border: 1px solid rgba(14, 97, 172, 0.14); display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+            text-align: center; transition: all 0.25s ease; box-shadow: 0 1px 5px rgba(80, 50, 30, 0.03);
+            position: relative; overflow: hidden; cursor: pointer;
+        }
+        .join-card:hover {
+            box-shadow: 0 4px 14px rgba(14, 97, 172, 0.12); border-color: rgba(14, 97, 172, 0.4);
+            transform: translateY(-2px); background: rgba(255, 255, 255, 0.9);
+        }
+        .join-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 0.55rem 0.55rem 0 0; }
+        .join-card.card-lo::before { background: #4a8cd4; }
+        .join-card.card-ro::before { background: #4caf50; }
+        .join-card.card-fo::before { background: linear-gradient(90deg, #4a8cd4 0%, #4caf50 100%); }
+        .join-card.card-in::before { background: #7c4dff; }
+        .join-card.card-la::before { background: #e8784a; }
+        .join-card.card-ra::before { background: #e8a84a; }
+        .join-card .join-svg-wrap { flex-shrink: 0; width: 85px; height: 56px; display: flex; align-items: center; justify-content: center; }
+        .join-card .join-svg-wrap svg { width: 100%; height: 100%; }
+        .join-card .join-name-cn { font-family: 'Quicksand', 'PingFang SC', 'Hiragino Sans', sans-serif; font-size: 0.88rem; font-weight: 700; color: #1a3a5c; letter-spacing: -0.2px; line-height: 1.2; }
+        .join-card .join-name-en { font-size: 0.68rem; font-weight: 500; color: #6b8299; letter-spacing: 0.2px; line-height: 1.2; }
+        .join-card .join-desc { font-size: 0.7rem; color: #5a6c7d; font-weight: 500; line-height: 1.3; max-width: 160px; }
+        .join-card .join-badge-rec { display: inline-block; font-size: 0.6rem; font-weight: 700; background: rgba(14, 97, 172, 0.1); color: #0E61AC; padding: 0.1rem 0.4rem; border-radius: 0.25rem; letter-spacing: 0.3px; margin-top: 0.05rem; }
+        .join-legend-row { display: flex; flex-wrap: wrap; gap: 0.8rem; justify-content: center; align-items: center; font-size: 0.7rem; color: #8899a8; margin-top: 0.3rem; }
+        .join-legend-row span { display: inline-flex; align-items: center; gap: 4px; }
+        .join-legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+
+        .join-modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(45, 27, 62, 0.35);
+            backdrop-filter: blur(3px); z-index: 400; display: flex; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+        }
+        .join-modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .join-modal {
+            background: rgba(255, 255, 255, 0.95); border-radius: 0.8rem; box-shadow: 0 12px 32px rgba(14, 97, 172, 0.15);
+            width: 90%; max-width: 620px; max-height: 80vh; overflow-y: auto; padding: 1.2rem 1.5rem;
+            border: 1px solid rgba(14, 97, 172, 0.2); position: relative; display: flex; flex-direction: column; gap: 0.8rem;
+        }
+        .join-modal-close {
+            position: absolute; top: 0.5rem; right: 0.8rem; background: rgba(14, 97, 172, 0.08);
+            border: 1px solid rgba(14, 97, 172, 0.2); border-radius: 0.4rem; cursor: pointer; font-size: 1.2rem;
+            width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; color: #0E61AC; transition: 0.2s;
+        }
+        .join-modal-close:hover { background: rgba(14, 97, 172, 0.2); }
+        .join-modal-title { font-family: 'Quicksand', 'PingFang SC', 'Hiragino Sans', sans-serif; font-size: 1.3rem; font-weight: 700; color: #1a3a5c; }
+        .join-modal-desc { font-size: 0.85rem; color: #4A3B2E; font-weight: 500; line-height: 1.4; }
+        .join-modal-table-wrap { overflow-x: auto; border-radius: 0.5rem; border: 1px solid #e8ecf0; background: #fafbfc; }
+        .join-modal-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; white-space: nowrap; }
+        .join-modal-table thead th { background: #f1f4f7; color: #3d5166; font-weight: 600; padding: 0.55rem 0.5rem; text-align: center; border-bottom: 2px solid #dde3e9; font-size: 0.72rem; letter-spacing: 0.2px; }
+        .join-modal-table tbody td { padding: 0.5rem 0.5rem; text-align: center; border-bottom: 1px solid #eef1f4; color: #3a4f60; font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace; font-size: 0.75rem; }
+        .join-modal-table tbody tr:hover { background: #f5f8fb; }
+        .join-modal-table .null-cell { color: #bcc5ce; font-style: italic; }
+        .join-modal-table .highlight-row { background: #fffdf5; }
+        .join-modal-table .highlight-row td { font-weight: 600; color: #2c3e50; }
+        .join-modal-note { font-size: 0.75rem; color: #8899a8; text-align: center; margin-top: 0.2rem; font-style: italic; }
+
+        @media (max-width: 1000px) {
+            .join-cards-grid { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
+            .join-card .join-svg-wrap { width: 70px; height: 46px; }
+            .join-card .join-name-cn { font-size: 0.8rem; }
+            .join-card .join-name-en { font-size: 0.65rem; }
+            .join-card .join-desc { font-size: 0.68rem; max-width: 140px; }
+        }
+        @media (max-width: 600px) {
+            .join-cards-grid { grid-template-columns: 1fr; gap: 0.5rem; }
+            .join-card { flex-direction: row; gap: 0.6rem; padding: 0.45rem 0.6rem; text-align: left; align-items: center; }
+            .join-card .join-svg-wrap { width: 55px; height: 38px; flex-shrink: 0; }
+            .join-card .join-desc { max-width: none; }
+        }
+
+        /* ===== 封面 & 结束页样式 (完全保留) ===== */
+        .layout-cover, .layout-closing {
+          justify-content: center;
+          align-items: flex-start;
+          padding: 0 !important;
+        }
+        .layout-cover {
+          padding-left: 8vw !important;
+        }
+        .layout-cover h1 {
+          font-family: 'Space Grotesk', 'Quicksand', 'PingFang SC', sans-serif;
+          font-size: clamp(2.8rem, 5vw, 4.2rem);
+          font-weight: 700;
+          max-width: 55vw;
+          margin-bottom: 1.5rem;
+          line-height: 1.05;
+          color: #111111;
+        }
+        .subtitle {
+          font-size: clamp(1rem, 1.5vw, 1.25rem);
+          color: #6b6b6b;
+          max-width: 40vw;
+          margin-bottom: 3rem;
+          font-weight: 400;
+        }
+        .meta {
+          font-family: 'Space Grotesk', 'Quicksand', 'PingFang SC', sans-serif;
+          font-size: 0.8rem;
+          color: #9a9a9a;
+          letter-spacing: 0.05em;
+        }
+        .cover-decoration {
+          position: absolute;
+          top: 0; right: 0;
+          width: 35vw; height: 100%;
+          background: rgba(30, 43, 250, 0.08);
+          clip-path: polygon(30% 0, 100% 0, 100% 100%, 0% 100%);
+          pointer-events: none;
+        }
+        .cover-dots {
+          position: absolute;
+          bottom: 12vh; right: 8vw;
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 12px;
+          opacity: 0.25;
+          pointer-events: none;
+        }
+        .cover-dots .dot {
+          width: 6px; height: 6px;
+          background: #1e2bfa;
+          border-radius: 50%;
+        }
+        .accent-line {
+          width: 60px; height: 4px;
+          background: #0E61AC;
+          border-radius: 2px;
+          margin-bottom: 1.5rem;
+        }
+        .layout-closing {
+          justify-content: center;
+          align-items: center;
+          text-align: center;
+        }
+        .layout-closing h1 {
+          font-family: 'Space Grotesk', 'Quicksand', 'PingFang SC', sans-serif;
+          font-size: clamp(2.8rem, 5vw, 4.2rem);
+          font-weight: 700;
+          margin-bottom: 1rem;
+          color: #111111;
+        }
+        .closing-sub {
+          font-size: clamp(1rem, 1.5vw, 1.3rem);
+          color: #6b6b6b;
+          max-width: 45vw;
+          margin-bottom: 2.5rem;
+          font-weight: 400;
+        }
+        .cta-btn {
+          display: inline-block;
+          font-family: 'Space Grotesk', 'Quicksand', 'PingFang SC', sans-serif;
+          font-size: 0.95rem;
+          font-weight: 600;
+          color: #fdfae7;
+          background: #1e2bfa;
+          padding: 0.9rem 2.2rem;
+          border-radius: 100px;
+          text-decoration: none;
+          letter-spacing: 0.02em;
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
+          margin-bottom: 2.5rem;
+          border: none;
+          cursor: pointer;
+        }
+        .cta-btn:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 8px 24px rgba(30, 43, 250, 0.25);
+        }
+        .closing-contact {
+          font-size: 0.85rem;
+          color: #9a9a9a;
+          line-height: 1.6;
+        }
+        .closing-decoration {
+          position: absolute;
+          top: 50%; left: 50%;
+          transform: translate(-50%, -50%);
+          width: 500px; height: 500px;
+          border: 1px solid rgba(30, 43, 250, 0.2);
+          border-radius: 50%;
+          opacity: 0.4;
+          pointer-events: none;
+        }
+        .closing-decoration-2 {
+          position: absolute;
+          top: 50%; left: 50%;
+          transform: translate(-50%, -50%);
+          width: 360px; height: 360px;
+          border: 1px solid rgba(30, 43, 250, 0.2);
+          border-radius: 50%;
+          opacity: 0.3;
+          pointer-events: none;
+        }
+
+        /* ===== 目录页专属样式 ===== */
+        .slide.layout-toc {
+            justify-content: center;
+            padding-left: 8vw;
+        }
+        .slide.layout-toc .toc-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            max-width: 60vw;
+        }
+        .slide.layout-toc .toc-item {
+            display: flex;
+            align-items: baseline;
+            padding: 0.9rem 0;
+            border-bottom: 1px solid rgba(14, 97, 172, 0.12);
+            font-family: 'Quicksand', 'PingFang SC', 'Hiragino Sans', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 500;
+            color: #2D1B3E;
+            transition: background 0.2s;
+            cursor: default;
+        }
+        .slide.layout-toc .toc-item:hover {
+            background: rgba(14, 97, 172, 0.04);
+        }
+        .slide.layout-toc .toc-number {
+            font-family: 'Space Grotesk', 'Quicksand', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #0E61AC;
+            width: 3rem;
+            flex-shrink: 0;
+        }
+        .slide.layout-toc .toc-title {
+            flex: 1;
+            margin-right: 1rem;
+        }
+        .slide.layout-toc .toc-page {
+            color: #6b6b6b;
+            font-size: 0.9rem;
+            font-weight: 400;
+            width: 3rem;
+            text-align: right;
+            flex-shrink: 0;
+        }
+        @media (max-width: 800px) {
+            .slide.layout-toc { padding-left: 5vw; }
+            .slide.layout-toc .toc-list { max-width: 80vw; }
+        }
+    </style>
+</head>
+<body>
+    <div class="join-modal-overlay" id="joinModalOverlay">
+        <div class="join-modal" id="joinModal">
+            <button class="join-modal-close" id="joinModalClose">&times;</button>
+            <div class="join-modal-title" id="joinModalTitle"></div>
+            <div class="join-modal-desc" id="joinModalDesc"></div>
+            <div class="join-modal-table-wrap" id="joinModalTableWrap"></div>
+            <div class="join-modal-note" id="joinModalNote"></div>
+        </div>
+    </div>
+
+    <div class="top-right-controls" id="topRightControls">
+        <button id="prevSlideBtn" class="nav-btn" title="上一页">‹</button>
+        <span id="pageCounter">1 / 21</span>
+        <button id="nextSlideBtn" class="nav-btn" title="下一页">›</button>
+        <span id="tocToggle" title="页面目录">☰ </span>
+    </div>
+
+    <div class="presentation" id="presentationContainer">
+        <div class="content"><div class="slides-viewport" id="slidesViewport"></div></div>
+    </div>
+    <div id="tocPanel"></div>
+
+    <script>
+        (function() {
+            function magazineBlockHtml(c) {
+                let h = `<div class="magazine-block">`;
+                if (c.icon) h += `<span class="magazine-icon">${c.icon}</span>`;
+                h += `<h3 class="magazine-title">${c.title}</h3>`;
+                if (c.items) { h += '<ul class="magazine-list">'; c.items.forEach(i => h += `<li>${i}</li>`); h += '</ul>'; }
+                if (c.desc) h += `<p class="magazine-desc">${c.desc}</p>`;
+                h += `</div>`;
+                return h;
+            }
+
+            function stepsGridHtml(steps, customSize = null) {
+                if (!steps) return '';
+                const style = customSize ? ` style="font-size:${customSize};"` : '';
+                let h = '<div class="steps-grid-h">';
+                steps.forEach((s, i) => h += `<div class="step-card-h"${style}><span class="step-num">${i + 1}</span><span>${s}</span></div>`);
+                h += '</div>';
+                return h;
+            }
+
+            function getCompactJoinSVG(type) {
+                const uid = 'cj_' + type + '_' + Math.random().toString(36).substr(2, 6);
+                const leftFill = "rgba(74,140,212,0.60)", rightFill = "rgba(76,175,80,0.55)", leftStroke = "#4a8cd4", rightStroke = "#4caf50";
+                const grayFill = "#e9edf1", grayStroke = "#c5cdd5", purpleFill = "rgba(124,77,255,0.60)", purpleStroke = "#7c4dff";
+                const leftAntiFill = "rgba(232,120,74,0.55)", leftAntiStroke = "#e8784a", rightAntiFill = "rgba(232,168,74,0.55)", rightAntiStroke = "#e8a84a";
+                const cxL = 23, cy = 25, r = 13, cxR = 45;
+                const leftCircleFull = `<circle cx="${cxL}" cy="${cy}" r="${r}" fill="${leftFill}" stroke="${leftStroke}" stroke-width="2"/>`;
+                const rightCircleFull = `<circle cx="${cxR}" cy="${cy}" r="${r}" fill="${rightFill}" stroke="${rightStroke}" stroke-width="2"/>`;
+                const leftCircleGhost = `<circle cx="${cxL}" cy="${cy}" r="${r}" fill="${grayFill}" stroke="${grayStroke}" stroke-width="1.8" stroke-dasharray="5,3"/>`;
+                const rightCircleGhost = `<circle cx="${cxR}" cy="${cy}" r="${r}" fill="${grayFill}" stroke="${grayStroke}" stroke-width="1.8" stroke-dasharray="5,3"/>`;
+                let svgInner = '';
+                switch (type) {
+                    case 'inner': svgInner = `<defs><clipPath id="${uid}_clip"><circle cx="${cxL}" cy="${cy}" r="${r}"/></clipPath></defs>` + leftCircleGhost + rightCircleGhost + `<circle cx="${cxR}" cy="${cy}" r="${r}" fill="${purpleFill}" stroke="${purpleStroke}" stroke-width="2.5" clip-path="url(#${uid}_clip)"/>` + `<circle cx="${cxL}" cy="${cy}" r="${r}" fill="none" stroke="${grayStroke}" stroke-width="1.8" stroke-dasharray="5,3"/>` + `<circle cx="${cxR}" cy="${cy}" r="${r}" fill="none" stroke="${grayStroke}" stroke-width="1.8" stroke-dasharray="5,3"/>`; break;
+                    case 'left': svgInner = leftCircleFull + rightCircleGhost + `<circle cx="${cxR}" cy="${cy}" r="${r}" fill="none" stroke="${grayStroke}" stroke-width="1.8" stroke-dasharray="5,3"/>`; break;
+                    case 'right': svgInner = leftCircleGhost + rightCircleFull + `<circle cx="${cxL}" cy="${cy}" r="${r}" fill="none" stroke="${grayStroke}" stroke-width="1.8" stroke-dasharray="5,3"/>`; break;
+                    case 'full': svgInner = leftCircleFull + rightCircleFull; break;
+                    case 'leftanti': svgInner = `<defs><mask id="${uid}_mask"><rect width="70" height="50" fill="white"/><circle cx="${cxR}" cy="${cy}" r="${r}" fill="black"/></mask></defs>` + rightCircleGhost + `<circle cx="${cxL}" cy="${cy}" r="${r}" fill="${leftAntiFill}" stroke="${leftAntiStroke}" stroke-width="2.5" mask="url(#${uid}_mask)"/>` + `<circle cx="${cxR}" cy="${cy}" r="${r}" fill="none" stroke="${grayStroke}" stroke-width="1.8" stroke-dasharray="5,3"/>` + `<circle cx="${cxL}" cy="${cy}" r="${r}" fill="none" stroke="${leftAntiStroke}" stroke-width="2.5" mask="url(#${uid}_mask)"/>`; break;
+                    case 'rightanti': svgInner = `<defs><mask id="${uid}_mask"><rect width="70" height="50" fill="white"/><circle cx="${cxL}" cy="${cy}" r="${r}" fill="black"/></mask></defs>` + leftCircleGhost + `<circle cx="${cxR}" cy="${cy}" r="${r}" fill="${rightAntiFill}" stroke="${rightAntiStroke}" stroke-width="2.5" mask="url(#${uid}_mask)"/>` + `<circle cx="${cxL}" cy="${cy}" r="${r}" fill="none" stroke="${grayStroke}" stroke-width="1.8" stroke-dasharray="5,3"/>` + `<circle cx="${cxR}" cy="${cy}" r="${r}" fill="none" stroke="${rightAntiStroke}" stroke-width="2.5" mask="url(#${uid}_mask)"/>`; break;
+                    default: svgInner = leftCircleFull + rightCircleFull;
+                }
+                return `<svg viewBox="0 0 70 50" xmlns="http://www.w3.org/2000/svg">${svgInner}</svg>`;
+            }
+
+            function highlightM(code) {
+                return code.replace(/"([^"]*)"/g, '<span class="hl-str">"$1"</span>').replace(/(\/\/.*)/g, '<span class="hl-cmt">$1</span>').replace(/\b(let|in|each|type|nullable|meta|true|false)\b/g, '<span class="hl-kw">$1</span>').replace(/\b(Table\.\w+|List\.\w+|Record\.\w+|Excel\.\w+|File\.\w+|Folder\.\w+|Text\.\w+|Number\.\w+|Date\.\w+)\b/g, '<span class="hl-func">$1</span>');
+            }
+
+            function applyCodeHighlighting() {
+                document.querySelectorAll('.let-in-block, .code-text').forEach(el => {
+                    if (el.dataset.highlighted) return;
+                    el.innerHTML = highlightM(el.textContent);
+                    el.dataset.highlighted = 'true';
+                });
+            }
+
+            const joinSampleData = {
+                left: {
+                    title: '左外部联接 (Left Outer Join)',
+                    desc: '左表中的<strong>所有行</strong>，右表中的匹配行。左表独有行保留，右表无匹配处为空。',
+                    headers: ['学号', '年龄', '性别', '表2.学号', '表2.城市'],
+                    rows: [
+                        ['1','16','女','1','城市1'],
+                        ['2','18','男','2','城市2'],
+                        ['3','19','女','3','城市3'],
+                        ['4','17','女','4','城市4'],
+                        ['6','20','男',null,null]
+                    ],
+                    highlightIndex: 4,
+                    note: '学号6仅在表1中存在，表2字段为空。'
+                },
+                right: {
+                    title: '右外部联接 (Right Outer Join)',
+                    desc: '右表中的<strong>所有行</strong>，左表中的匹配行。右表独有行保留，左表无匹配处为空。',
+                    headers: ['学号', '年龄', '性别', '表2.学号', '表2.城市'],
+                    rows: [
+                        ['1','16','女','1','城市1'],
+                        ['2','18','男','2','城市2'],
+                        ['3','19','女','3','城市3'],
+                        ['4','17','女','4','城市4'],
+                        [null,null,null,'5','城市5']
+                    ],
+                    highlightIndex: 4,
+                    note: '学号5仅在表2中存在，表1字段为空。'
+                },
+                full: {
+                    title: '完全外部联接 (Full Outer Join)',
+                    desc: '两个表中的<strong>所有行</strong>。匹配行合并，不匹配的行保留并填充空值。',
+                    headers: ['学号', '年龄', '性别', '表2.学号', '表2.城市'],
+                    rows: [
+                        ['1','16','女','1','城市1'],
+                        ['2','18','男','2','城市2'],
+                        ['3','19','女','3','城市3'],
+                        ['4','17','女','4','城市4'],
+                        [null,null,null,'5','城市5'],
+                        ['6','20','男',null,null]
+                    ],
+                    highlightIndex: [4,5],
+                    note: '包含所有6行：4行匹配 + 学号5(仅表2) + 学号6(仅表1)。'
+                },
+                inner: {
+                    title: '内部联接 (Inner Join)',
+                    desc: '仅限两个表中的<strong>匹配行</strong>。只有键值同时存在于两表中的记录才会返回。',
+                    headers: ['学号', '年龄', '性别', '表2.学号', '表2.城市'],
+                    rows: [
+                        ['1','16','女','1','城市1'],
+                        ['2','18','男','2','城市2'],
+                        ['3','19','女','3','城市3'],
+                        ['4','17','女','4','城市4']
+                    ],
+                    highlightIndex: -1,
+                    note: '仅返回学号1-4（两表均有），学号5和6被排除。'
+                },
+                leftanti: {
+                    title: '左反联接 (Left Anti Join)',
+                    desc: '仅限<strong>左表中的行</strong>，且这些行在右表中<strong>没有匹配</strong>。用于查找左表独有记录。',
+                    headers: ['学号', '年龄', '性别', '表2.学号', '表2.城市'],
+                    rows: [
+                        ['6','20','男',null,null]
+                    ],
+                    highlightIndex: 0,
+                    note: '仅返回学号6：在表1中存在但表2中无匹配。'
+                },
+                rightanti: {
+                    title: '右反联接 (Right Anti Join)',
+                    desc: '仅限<strong>右表中的行</strong>，且这些行在左表中<strong>没有匹配</strong>。用于查找右表独有记录。',
+                    headers: ['学号', '年龄', '性别', '表2.学号', '表2.城市'],
+                    rows: [
+                        [null,null,null,'5','城市5']
+                    ],
+                    highlightIndex: 0,
+                    note: '仅返回学号5：在表2中存在但表1中无匹配。'
+                }
+            };
+
+            function renderJoinTable(type) {
+                const data = joinSampleData[type];
+                if (!data) return;
+                document.getElementById('joinModalTitle').innerHTML = data.title;
+                document.getElementById('joinModalDesc').innerHTML = data.desc;
+                let tableHtml = '<table class="join-modal-table"><thead><tr>';
+                data.headers.forEach(h => tableHtml += `<th>${h}</th>`);
+                tableHtml += '</tr></thead><tbody>';
+                const highlightIndices = Array.isArray(data.highlightIndex) ? data.highlightIndex : [data.highlightIndex];
+                data.rows.forEach((row, idx) => {
+                    const isHighlight = highlightIndices.includes(idx);
+                    tableHtml += `<tr class="${isHighlight ? 'highlight-row' : ''}">`;
+                    row.forEach(cell => {
+                        const display = cell === null ? '—' : cell;
+                        const cls = cell === null ? 'null-cell' : '';
+                        tableHtml += `<td class="${cls}">${display}</td>`;
+                    });
+                    tableHtml += '</tr>';
+                });
+                tableHtml += '</tbody></table>';
+                document.getElementById('joinModalTableWrap').innerHTML = tableHtml;
+                document.getElementById('joinModalNote').textContent = data.note || '';
+                document.getElementById('joinModalOverlay').classList.add('active');
+            }
+
+            function closeJoinModal() {
+                document.getElementById('joinModalOverlay').classList.remove('active');
+            }
+
+            document.addEventListener('click', function(e) {
+                const card = e.target.closest('.join-card');
+                if (card) {
+                    const type = card.dataset.joinType;
+                    if (type && joinSampleData[type]) {
+                        renderJoinTable(type);
+                    }
+                }
+            });
+
+            document.getElementById('joinModalClose').addEventListener('click', closeJoinModal);
+            document.getElementById('joinModalOverlay').addEventListener('click', function(e) {
+                if (e.target === this) closeJoinModal();
+            });
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && document.getElementById('joinModalOverlay').classList.contains('active')) {
+                    closeJoinModal();
+                }
+            });
+
+            // 幻灯片数据：新增目录页位于封面之后
+            const slides = [
+                { 
+                    title: "Power Query 自动化实战", 
+                    subtitle: "Office365｜Chellie Chen", 
+                    type: "cover", 
+                    summary: null, 
+                    customHtml: `<div class="cover-decoration"></div>
+<div class="cover-dots">
+  <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+  <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+  <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+</div>
+<div class="accent-line"></div>
+<h1>Power Query<br>自动化实战</h1>
+<p class="subtitle">Office365 ｜ Chellie Chen</p>
+<p class="meta">⏱️ 培训时长约 90 分钟</p>` 
+                },
+                // 新增目录页
+                {
+                    title: "目录",
+                    subtitle: "",
+                    type: "toc",
+                    summary: null,
+                    customHtml: `
+                        <div class="cover-decoration"></div>
+                        <div class="cover-dots">
+                            <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                            <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                            <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                        </div>
+                        <div class="accent-line"></div>
+                        <h1>目录</h1><br>
+                        <ul class="toc-list">
+                            <li class="toc-item"><span class="toc-number">01</span><span class="toc-title">认识PQ</span></li>
+                            <li class="toc-item"><span class="toc-number">02</span><span class="toc-title">数据获取</span></li>
+                            <li class="toc-item"><span class="toc-number">03</span><span class="toc-title">合并查询</span></li>
+                            <li class="toc-item"><span class="toc-number">04</span><span class="toc-title">数据清洗</span></li>
+                            <li class="toc-item"><span class="toc-number">05</span><span class="toc-title">M 语言</span></li>
+                            <li class="toc-item"><span class="toc-number">06</span><span class="toc-title">总结</span></li>
+                        </ul>
+                    `
+                },
+                { title: "认识PQ · 是什么？", subtitle: "从 Excel 加载项到数据平台核心引擎的进化之路", summary: null, customHtml: `<div style="display:flex; flex:1; align-items:center; justify-content:center; width:100%;"><div class="triple-layout" style="width:100%; align-self:center;"><div class="triple-col"><div class="col-title">📜 发展历程<br><br></div><div class="timeline"><div class="timeline-item"><div class="timeline-year">2010</div><div class="timeline-text">作为 Excel 加载项首次出现</div></div><div class="timeline-item"><div class="timeline-year">2013</div><div class="timeline-text">正式集成到 Excel，成为内置功能</div></div><div class="timeline-item"><div class="timeline-year">2015</div><div class="timeline-text">成为 Power BI 核心数据准备引擎</div></div><div class="timeline-item"><div class="timeline-year">2021+</div><div class="timeline-text">进入 Power Platform 家族（Automate / Apps）</div></div></div></div><div class="triple-col"><div class="col-title">📊 在 Excel 中<br><br></div><div class="flow-box">数据选项卡 → 获取和转换数据</div><div class="flow-arrow-down">↓</div><div class="flow-box">连接多源（文件 / 数据库 / Web）</div><div class="flow-arrow-down">↓</div><div class="flow-box">转换清洗（界面化操作）</div><div class="flow-arrow-down">↓</div><div class="flow-box">加载到表或数据模型</div></div><div class="triple-col"><div class="col-title">📈 在 Power BI 中<br><br></div><div class="flow-box">主页 → 获取数据 → Power Query Editor</div><div class="flow-arrow-down">↓</div><div class="flow-box">数据清洗转换（与 Excel 体验一致）</div><div class="flow-arrow-down">↓</div><div class="flow-box">加载到数据模型</div><div class="flow-arrow-down">↓</div><div class="flow-box">生成可视化报表</div></div></div></div>` },
+               { 
+  title: "认识PQ · 解决什么？", 
+  subtitle: "从日常数据处理痛点看 PQ 的价值", 
+  summary: "", 
+  customHtml: `
+    <div style="text-align: center;">
+      <div style="display: inline-flex; flex-direction: column; gap: 0.8rem; margin: 0 auto;">
+        <div class="correspond-row" style="display: flex; justify-content: center; align-items: center;">
+          <div class="correspond-left" style="text-align: right; width: 200px;">每月手工合并数十个 Excel 文件</div>
+          <div class="correspond-mid" style="padding: 0 10px;"><span class="correspond-arrow">→</span></div>
+          <div class="correspond-right" style="text-align: left; width: 200px;">一键连接并自动合并多个文件</div>
+        </div>
+        <div class="correspond-row" style="display: flex; justify-content: center; align-items: center;">
+          <div class="correspond-left" style="text-align: right; width: 200px;">重复的清洗步骤耗时数小时</div>
+          <div class="correspond-mid" style="padding: 0 10px;"><span class="correspond-arrow">→</span></div>
+          <div class="correspond-right" style="text-align: left; width: 200px;">可视化操作，无需写复杂公式</div>
+        </div>
+        <div class="correspond-row" style="display: flex; justify-content: center; align-items: center;">
+          <div class="correspond-left" style="text-align: right; width: 200px;">数据源更新后报表无法自动刷新</div>
+          <div class="correspond-mid" style="padding: 0 10px;"><span class="correspond-arrow">→</span></div>
+          <div class="correspond-right" style="text-align: left; width: 200px;">刷新即更新，自动重复所有步骤</div>
+        </div>
+        <div class="correspond-row" style="display: flex; justify-content: center; align-items: center;">
+          <div class="correspond-left" style="text-align: right; width: 200px;">操作繁琐、容易出错、难以追溯</div>
+          <div class="correspond-mid" style="padding: 0 10px;"><span class="correspond-arrow">→</span></div>
+          <div class="correspond-right" style="text-align: left; width: 200px;">步骤透明，随时调整或回溯</div>
+        </div>
+
+        <div style="display: flex; gap: 1.5rem; margin: 1.2rem auto; justify-content: center; flex-wrap: wrap;">
+          <div style="flex:1; min-width:200px; background:rgba(255,255,255,0.7); border-radius:0.8rem; padding:0.9rem; border:1px dashed rgba(14,97,172,0.2); text-align: center;">
+            <div style="font-weight:700;color:#0E61AC; margin-bottom:0.3rem; font-size:0.95rem;">📋 传统手工</div>
+            <div style="font-size:0.9rem; color:#4A3B2E;">打开每个文件 → 复制粘贴 → 公式清洗 → 检查错误 → 重复N次</div>
+            <div style="margin-top: 0.5rem; padding-top: 0.4rem; border-top: 1px solid rgba(14,97,172,0.15); font-size:1.5rem; color:var(--color-accent-red); font-weight:600;">⏱️ 2小时+</div>
+          </div>
+          <div style="flex:1; min-width:450px; background:rgba(14,97,172,0.06); border-radius:0.8rem; padding:0.9rem; border:1px solid rgba(14,97,172,0.15); text-align: center;">
+            <div style="font-weight:700;color:#0E61AC; margin-bottom:0.3rem; font-size:0.95rem;">⚡ Power Query</div>
+            <div style="font-size:0.9rem; color:#4A3B2E;">连接文件夹 → 合并文件 → 清洗步骤 → 一键刷新</div>
+            <div style="margin-top: 0.5rem; padding-top: 0.4rem; border-top: 1px solid rgba(14,97,172,0.2); font-size:1.5rem; color:var(--color-accent-green); font-weight:600;">⏱️ <5分钟</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `
+},
+                { title: "数据获取 · 多数据源", subtitle: "连接一切：从文件到数据库再到云端", customHtml: `<div class="magazine-grid">${magazineBlockHtml({title:"📁 File<br><br>",items:["Excel Workbook🔥","TEXT/CSV","PDF","Folder🔥","SharePoint Folder🔥"]})}${magazineBlockHtml({title:"🗄️ Database<br><br>",items:["SQL Server","Microsoft Access","Oracle Database","SAP HANA Database"]})}${magazineBlockHtml({title:"🌐 Other Sources<br><br>",items:["Table/Range🔥","Web","Power BI🔥","Picture","Blank Query"]})}</div><br>  
+
+<div style="background: #217346; color: white; padding: 6px 10px; font-weight: bold; font-size: 12px; line-height: 1.3; border-radius: 4px 4px 0 0;">
+  Microsoft Excel
+</div>
+
+<div style="display: flex; background: #f3f3f3; color: black; padding: 6px 10px; border-bottom: 1px solid #d4d4d4; font-size: 12px;">
+  <span style="padding: 3px 6px; border-radius: 2px;">File</span>
+  <span style="padding: 3px 6px; border-radius: 2px;">Home</span>
+  <span style="padding: 3px 6px; border-radius: 2px;">Insert</span>
+  <span style="padding: 3px 6px; border-radius: 2px;">Page Layout</span>
+  <span style="padding: 3px 6px; border-radius: 2px;">Formulas</span>
+  <span style="padding: 3px 6px; background: white; border-bottom: 2px solid #217346; border-radius: 2px;">Data</span>
+  <span style="padding: 3px 6px; border-radius: 2px;">Review</span>
+  <span style="padding: 3px 6px; border-radius: 2px;">View</span>
+</div>
+
+<div style="padding: 12px; background: white; border-radius: 0 0 4px 4px;">
+  <div style="display: flex; gap: 8px; margin-bottom: 10px; justify-content: left; font-size: 12px;">
+    <button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Get Data
+    </button>
+    <button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      From Text/CSV
+    </button>
+    <button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      From Web
+    </button>
+    <button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      From Table/Range
+    </button>
+  </div>
+</div>
+
+</div>`, summary: 'Power Query 原生支持数十种数据源，实现“连接一切”的数据获取能力。' },
+                { title: "数据获取 · 工作簿/文件夹", subtitle: "告别手工操作，批量导入与合并", customHtml: `<div class="split-layout"><div class="split-left">${magazineBlockHtml({title:"📂 从工作簿/文件夹获取<br><br>",items:["导入工作簿中的多个工作表（注意Load和Transform Data的区别）","导入文件夹合并多个文件（注意Combine，Load和Transform Data的区别）🔥","加载的表格是一个超级表（Table）","通过Data Source Setting可以变更现有查询关联的数据源"]})}<div style="solid rgba(14,97,172,0.15); font-size:0.85rem; color:var(--color-text-medium); font-weight:600;"><br>思考：什么是超级表？<br></div><div class="mini-flow"><div class="mini-flow-item">📁 导入工作簿/文件夹</div><span class="mini-flow-arrow">→</span><div class="mini-flow-item">🧩 读取并合并表格</div><span class="mini-flow-arrow">→</span><div class="mini-flow-item">📊 加载合并后的明细表</div></div></div><div class="split-right"><div class="flow-section-title">📌 实战案例 1</div><div class="case-box"><div class="case-title">未抵扣明细一键合并</div><div class="case-scenario"><strong>场景：同个系统的多家未抵扣明细，为了方便对税需要合并在一起。</strong></div><ul class="case-steps-mini"><li>Get Data  → From File → From Folder</li><li>Combine & Load</li><li>Combine Files</li></ul><div class="result-preview">📊 结果：多个文件 → 1张合并明细表，10秒完成</div></div></div></div>`, summary: '文件夹批量导入是最经典的应用场景，一键合并多个文件。' },
+                { title: "数据获取 · 知识检查", subtitle: "回顾与测验", customHtml: `<div class="quiz-container"><div class="quiz-question">❓ Power Query导入外部数据时，以下哪一类数据源无法识别？</div><div class="quiz-option" data-answer="C">A. Oracle数据库里的收货信息</div><div class="quiz-option" data-answer="C">B. Power BI的某个数据集</div><div class="quiz-option" data-answer="C">C. 打印并扫描的PDF文件</div><div class="quiz-option" data-answer="C">D. SharePoint的某个Excel工作簿</div><div class="quiz-result"></div>` },
+                { title: "数据清洗 · 主页", subtitle: "数据加载、列管理、行筛选、合并操作", customHtml: `<div class="split-layout"><div class="split-left">${magazineBlockHtml({title:"🏠 Home菜单常用功能<br><br>",items:["Close & Load","Query (Refresh Preview/Advanced Editor)","Manage Columns / Reduce Rows ","Sort","Combine (Merge/Append)🔥","Data Sources / New Query (New/Recent/Enter)"]})}
+
+<div style="display: flex; background: #f3f3f3; color: black; padding: 6px 10px; border-bottom: 1px solid #d4d4d4; font-size: 12px;">
+<span style="padding: 3px 6px; border-radius: 2px;">File</span>
+<span style="padding: 3px 6px; background: white; border-bottom: 2px solid #217346; border-radius: 2px;">Home</span>
+<span style="padding: 3px 6px; border-radius: 2px;">Transform</span>
+<span style="padding: 3px 6px; border-radius: 2px;">Add Column</span>
+<span style="padding: 3px 6px; border-radius: 2px;">View</span>
+</div>
+ 
+<div style="padding: 12px; background: white; border-radius: 0 0 4px 4px;">
+<div style="display: flex; gap: 8px; margin-bottom: 10px; justify-content: left; font-size: 12px;">
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Close & Load
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Query
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Manage Columns
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Reduce Rows
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Sort
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Combine
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Data Sources
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      New Query
+</button>
+</div>
+
+</div></div><div class="split-right"><div class="flow-section-title">📌 实战案例 2</div><div class="case-box"><div class="case-title">金蝶明细账初步清洗</div><div class="case-scenario"><strong>场景：明细账里第1行标题，第2行科目，最后2行合计，有多余列。</strong></div><ul class="case-steps-mini"><li>Remove Top Rows → 删除第1行</li><li>Remove Bottom Rows → 删除最后2行</li><li>Remove Other Columns → 仅保留需要的列</li><li>Close & Load</li></ul><div class="result-preview">📋 结果：整洁规范的分析底表</div></div></div></div>`, summary: '主页菜单提供数据加载、列管理、行筛选等核心功能，是日常操作的起点。' },
+                { title: "合并查询 · 六种联接类型", subtitle: "理解联接逻辑，避免数据丢失或重复", customHtml: `<div style="display:flex; flex-direction:column; gap:0.5rem; width:100%; align-items:center;"> 
+    <div style="display:flex; gap:1rem; flex-wrap: wrap; justify-content: center; width: 100%; margin-bottom: 0.5rem;">
+      <div style="border:1px solid #d6e7ff; border-radius:4px; overflow:hidden; font-size:0.8em">
+        <table style="border-collapse:collapse; width:100%">
+          <thead>
+            <tr style="background:#4a8cd4">
+              <th style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem; text-align:left; color:white;">学号</th>
+              <th style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem; text-align:left; color:white;">年龄</th>
+              <th style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem; text-align:left; color:white;">性别</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">1</td><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">16</td><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">女</td></tr>
+            <tr><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">2</td><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">18</td><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">男</td></tr>
+            <tr><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">3</td><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">19</td><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">女</td></tr>
+            <tr><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">4</td><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">17</td><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">女</td></tr>
+            <tr><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">6</td><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">20</td><td style="border:1px solid #d6e7ff; padding:0.3rem 0.6rem">男</td></tr>
+          </tbody>
+        </table>
+      </div>
+      
+      <div style="border:1px solid #d8efda; border-radius:4px; overflow:hidden; font-size:0.8em">
+        <table style="border-collapse:collapse; width:100%">
+          <thead>
+            <tr style="background:#4caf50">
+              <th style="border:1px solid #d8efda; padding:0.3rem 0.6rem; text-align:left; color:white;">学号</th>
+              <th style="border:1px solid #d8efda; padding:0.3rem 0.6rem; text-align:left; color:white;">城市</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="border:1px solid #d8efda; padding:0.3rem 0.6rem">1</td><td style="border:1px solid #d8efda; padding:0.3rem 0.6rem">城市1</td></tr>
+            <tr><td style="border:1px solid #d8efda; padding:0.3rem 0.6rem">2</td><td style="border:1px solid #d8efda; padding:0.3rem 0.6rem">城市2</td></tr>
+            <tr><td style="border:1px solid #d8efda; padding:0.3rem 0.6rem">3</td><td style="border:1px solid #d8efda; padding:0.3rem 0.6rem">城市3</td></tr>
+            <tr><td style="border:1px solid #d8efda; padding:0.3rem 0.6rem">4</td><td style="border:1px solid #d8efda; padding:0.3rem 0.6rem">城市4</td></tr>
+            <tr><td style="border:1px solid #d8efda; padding:0.3rem 0.6rem">5</td><td style="border:1px solid #d8efda; padding:0.3rem 0.6rem">城市5</td></tr>
+          </tbody>
+        </table>
+      </div>    </div>      </div><div class="join-cards-grid"><div class="join-card card-lo" data-join-type="left"><div class="join-svg-wrap">${getCompactJoinSVG('left')}</div><div class="join-name-cn">左外部</div></div><div class="join-card card-ro" data-join-type="right"><div class="join-svg-wrap">${getCompactJoinSVG('right')}</div><div class="join-name-cn">右外部</div></div><div class="join-card card-fo" data-join-type="full"><div class="join-svg-wrap">${getCompactJoinSVG('full')}</div><div class="join-name-cn">完全外部</div></div><div class="join-card card-in" data-join-type="inner"><div class="join-svg-wrap">${getCompactJoinSVG('inner')}</div><div class="join-name-cn">内部</div></div><div class="join-card card-la" data-join-type="leftanti"><div class="join-svg-wrap">${getCompactJoinSVG('leftanti')}</div><div class="join-name-cn">左反</div></div><div class="join-card card-ra" data-join-type="rightanti"><div class="join-svg-wrap">${getCompactJoinSVG('rightanti')}</div><div class="join-name-cn">右反</div></div></div><div class="join-legend-row"><span><span class="join-legend-dot" style="background:rgba(74,140,212,0.60);border:1.5px solid #4a8cd4;"></span> 左表(表1)</span><span><span class="join-legend-dot" style="background:rgba(76,175,80,0.55);border:1.5px solid #4caf50;"></span> 右表(表2)</span><span><span class="join-legend-dot" style="background:rgba(124,77,255,0.60);border:1.5px solid #7c4dff;"></span> 交集(匹配)</span><span><span class="join-legend-dot" style="background:#e9edf1;border:1.5px dashed #c5cdd5;"></span> 不返回</span></div></div>`, summary: '掌握联接类型是合并查询的关键，左外部最常用，内部慎防数据丢失。点击卡片可查看详细表格样例。' },
+
+                { title: "数据清洗 · 转换", subtitle: "在原有列上直接修改数据", customHtml: `<div class="split-layout"><div class="split-left">${magazineBlockHtml({title:"🔄 Transform菜单重点<br><br>",items:["Table (Group By/Use First Row as Headers🔥/Transpose)","Any Column (Change Type🔥/Rename/Replace Values/Fill/Pivot&UnPivot/Move)","Text Column (Split Column/Format/Extract)","Number Column (Statistics/Rounding)","Date & Time Column"]})}
+
+<div style="display: flex; background: #f3f3f3; color: black; padding: 6px 10px; border-bottom: 1px solid #d4d4d4; font-size: 12px;">
+<span style="padding: 3px 6px; border-radius: 2px;">File</span>
+<span style="padding: 3px 6px; border-radius: 2px;">Home</span>
+<span style="padding: 3px 6px; background: white; border-bottom: 2px solid #217346; border-radius: 2px;">Transform</span>
+<span style="padding: 3px 6px; border-radius: 2px;">Add Column</span>
+<span style="padding: 3px 6px; border-radius: 2px;">View</span>
+</div>
+ 
+<div style="padding: 12px; background: white; border-radius: 0 0 4px 4px;">
+<div style="display: flex; gap: 8px; margin-bottom: 10px; justify-content: left; font-size: 12px;">
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Table
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Any Column
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Text Column
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Number Column
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Date & Time Column
+</button>
+</div></div>
+<div style="solid rgba(14,97,172,0.15); font-size:0.85rem; color:var(--color-text-medium); font-weight:600;">设置标题行和变更格式几乎是每一次数据清洗必备的步骤</div></div><div class="split-right"><div class="flow-section-title">📌 实战案例 3</div><div class="case-box"><div class="case-title">银行流水标准化</div><div class="case-scenario"><strong>场景：海关税单号码混在交易描述里面，金额显示为负数。</strong></div><ul class="case-steps-mini"><li>Remove Other Columns → 仅保留需要的列</li><li>Extracted Last Characters → 提取后22位税单号</li><li>Extracted Text After Delimiter → 去除金额负数符号</li><li>Change Type → 变更金额为数值格式，税单号为文本格式</li></ul><div class="result-preview">📐 标准化数据后可用于进一步处理</div></div></div></div>`, summary: '转换菜单直接在原有列上修改数据，是数据清洗最常用的功能区域。' },
+                { title: "数据清洗 · 添加列", subtitle: "保留原始数据，生成计算新列", customHtml: `<div class="split-layout"><div class="split-left">${magazineBlockHtml({title:"➕ Add Column菜单重点<br><br>",items:["Custom Column 🔥","Conditional Column 🔥","Index Column","From Text / Number / Date & Time"]})}
+
+<div style="display: flex; background: #f3f3f3; color: black; padding: 6px 10px; border-bottom: 1px solid #d4d4d4; font-size: 12px;">
+<span style="padding: 3px 6px; border-radius: 2px;">File</span>
+<span style="padding: 3px 6px; border-radius: 2px;">Home</span>
+<span style="padding: 3px 6px; border-radius: 2px;">Transform</span>
+<span style="padding: 3px 6px; background: white; border-bottom: 2px solid #217346; border-radius: 2px;">Add Column</span>
+<span style="padding: 3px 6px; border-radius: 2px;">View</span>
+</div>
+ 
+<div style="padding: 12px; background: white; border-radius: 0 0 4px 4px;">
+<div style="display: flex; gap: 8px; margin-bottom: 10px; justify-content: left; font-size: 12px;">
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Custom Column
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Conditional Column
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Index Column
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Duplicate Column
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      From Text
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      From Number
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+     From Date & Time
+</button>
+</div></div>
+
+<div style="solid rgba(14,97,172,0.15); font-size:0.85rem; color:var(--color-text-medium); font-weight:600;">思考：什么情况下用转换，什么情况下用添加列？</div></div><div class="split-right"><div class="flow-section-title">📌 实战案例 4</div><div class="case-box"><div class="case-title">Concur Batch → Oralce上传模板</div><div class="case-scenario"><strong>场景：JE Details仅包含了公司代码/科目/成本中心<br>但Oracle完整科目格式为651.000.1003.56200.010.00000.00000</strong></div><ul class="case-steps-mini"><li>Remove Other Columns → 仅保留需要的列</li><li>Index Column → 通过最后剔除重复序号防止数据错乱的风险</li><li>Added Conditional Column → 判断Supplier Site</li><li>Added Custom → 生成完整Oralce科目</li></ul><div class="result-preview">🎯 新列与原始数据安全解耦</div></div></div></div>`, summary: '添加列功能在保留原始数据的基础上生成新列，适合计算与条件判断。' },
+                { title: "数据清洗 · 错误", subtitle: "应对数据异常，保证清洗顺畅", customHtml: `<div class="split-layout">
+    <div class="split-left">
+        <div class="magazine-block">
+            <h3 class="magazine-title">⚠️ 常见错误处理<br></h3>
+        </div>
+        <table class="m-compare-table" style="margin-top:0.8rem;width:100%;">
+            <thead><tr><th>错误类型</th><th>典型表现</th><th>推荐操作</th></tr></thead>
+            <tbody>
+                <tr><td>语法错误</td><td>加载前就会报错</td><td>检查M表达式的语法</td></tr>
+                <tr><td>数据类型错误</td><td>Expression.Error: 无法将值转换为类型</td><td>Replace Errors或重设类型</td></tr>
+                <tr><td>空值错误</td><td>Expression.Error: 无法将 null 值转换为类型</td><td>替换或剔除空白值</td></tr>
+                <tr><td>列引用错误</td><td>Expression.Error: 字段 'XX' 未找到</td><td>检查M表达式中引用的列名</td></tr>
+                <tr><td>合并查询错误</td><td>Expression.Error: 联接操作生成了重复的列名</td><td>重命名列</td></tr>
+                <tr><td>文件路径错误</td><td>Expression.Error: 无法找到文件</td><td>检查数据源路径</td></tr>
+            </tbody>
+        </table>
+        <div class="mini-flow" style="margin-top:0.8rem;">
+            <div class="mini-flow-item highlight-step">❌ 发现错误</div>
+            <span class="mini-flow-arrow">→</span>
+            <div class="mini-flow-item">📍 定位红色步骤</div>
+            <span class="mini-flow-arrow">→</span>
+            <div class="mini-flow-item">🔍 查看错误详情</div>
+            <span class="mini-flow-arrow">→</span>
+            <div class="mini-flow-item">🛠️ 处理错误</div>
+        </div>
+    </div>
+    <div class="split-right">
+        <div class="flow-section-title">📌 实战案例 5</div>
+        <div style="display:flex;flex-direction:column;gap:0.8rem;">
+            <div class="case-box">
+                <div class="case-title">数据类型错误</div>
+                <div class="case-scenario"><strong>场景：金额列混入文本"N/A"，变更数值格式后显示error。</strong></div>
+            </div>
+            <div class="case-box">
+                <div class="case-title">列引用错误</div>
+                <div class="case-scenario"><strong>场景：计算金额1和金额2两列的和，但显示为error</strong></div>
+            </div>
+            <div class="case-box">
+                <div class="case-title">合并查询错误</div>
+                <div class="case-scenario"><strong>场景：合并查询后无法加载，报错列已经存在</strong></div>
+            </div>
+        </div>
+    </div>
+</div>
+</div>`, summary: '错误处理是数据清洗不可忽视的一环，Power Query 提供了丰富的应对手段。' },
+{ 
+  title: "数据清洗 · 步骤", 
+  subtitle: "像使用时光机一样控制数据流", 
+  customHtml: `
+<div style="text-align:center; margin-bottom:1.5rem;">
+  <div class="mini-flow" style="justify-content: center;">
+    <div class="mini-flow-item">📥 读取数据源</div>
+    <span class="mini-flow-arrow">→</span>
+    <div class="mini-flow-item">🧹 清洗数据</div>
+    <span class="mini-flow-arrow">→</span>
+    <div class="mini-flow-item">🔗 合并和处理</div>
+    <span class="mini-flow-arrow">→</span>
+    <div class="mini-flow-item">🧹 再次清洗数据</div>
+    <span class="mini-flow-arrow">→</span>
+    <div class="mini-flow-item">🎨 调整格式</div>
+    <span class="mini-flow-arrow">→</span>
+    <div class="mini-flow-item">✅ 输出</div>
+  </div>
+</div>
+    <div class="advice-wrapper">
+      <div class="advice-row">
+        <div class="advice-card-new">
+          <span class="advice-icon">🎯</span>
+          <div class="advice-title">核心作用</div>
+          <div class="advice-desc">所有步骤自动保存<br>红叉❌定位问题步骤<br>删除/合并/调整冗余步骤</div>
+        </div>
+        <div class="advice-card-new">
+          <span class="advice-icon">🧵</span>
+          <div class="advice-title">操作技巧</div>
+          <div class="advice-desc">“动词+对象”命名（如“删除空行”）<br>先筛选后计算，提升效率<br>复杂步骤拆解，方便调试</div>
+        </div>
+        <div class="advice-card-new">
+          <span class="advice-icon">🚨</span>
+          <div class="advice-title">常见陷阱</div>
+          <div class="advice-desc">避免使用默认名（如“应用的步骤”）<br>警惕连续相同操作（可合并）<br>慎用跳过错误（应先修复根本问题）</div>      
+        </div>
+      </div>
+    </div>
+  `, 
+  summary: '提示：双击步骤名称可直接编辑，拖拽步骤可调整顺序' 
+},
+                { title: "数据清洗 · 知识检查", subtitle: "回顾与测验", customHtml: `<div class="quiz-container"><div class="quiz-question">❓ 在 Power Query 中，“左外部”联接会保留哪些行？</div><div class="quiz-option" data-answer="B">A. 仅匹配行</div><div class="quiz-option" data-answer="B">B. 所有左表行</div><div class="quiz-option" data-answer="B">C. 所有右表行</div><div class="quiz-option" data-answer="B">D. 所有行</div><div class="quiz-result"></div>` },
+{ 
+  title: "M 语言 · 表达式", 
+  subtitle: "可视化理解步骤背后的代码逻辑", 
+  customHtml: `
+    <div class="split-layout">
+      <div class="split-left">
+        ${magazineBlockHtml({
+          title:"<strong>🔧 M表达式组成要素</strong><br><br>",
+          items:[
+            "<strong>函数调用：</strong>标准库函数或自定义函数",
+            "<strong>输入表：</strong>引用前一步骤的结果",
+            "<strong>参数：</strong>定义具体操作逻辑",
+            "<strong>each表达式：</strong>行级操作的关键字"
+          ]
+        })}
+        <div style="background:#fef7e0; padding:1rem; border-radius:8px; margin-top:1rem;">
+          <div style="font-weight:600; margin-bottom:0.8rem; color:#d97706;">
+          <span>⚠️ 表达式注意点</span>
+          </div>
+          <div style="line-height:1.6; font-size:0.8em;">
+            <div style="display:flex; margin-bottom:0.3rem;">
+              <div style="width:1.2em; color:#d97706;">•</div>
+              <div>严格区分大小写：Table.AddColumn ≠ table.addcolumn</div>
+            </div>
+            <div style="display:flex; margin-bottom:0.3rem;">
+              <div style="width:1.2em; color:#d97706;">•</div>
+              <div>参数顺序固定：函数(输入表, 参数1, 参数2)</div>
+            </div>
+            <div style="display:flex;">
+              <div style="width:1.2em; color:#d97706;">•</div>
+              <div>列引用格式：必须用方括号[列名]</div>
+            </div>
+          </div>
+        </div>
+      </div>     
+      <div class="split-right">
+        <div class="flow-section-title"><strong>📝 典型M表达式示例</strong></div>
+        <div style="background:#f8f9fa; padding:1rem; border-radius:8px; margin-bottom:1rem;">
+          <div style="display:flex; justify-content:space-between; text-align:center; margin-bottom:1rem;">
+            <div style="width:32%;">
+              <div style="background:#e3f2fd; padding:0.5rem; font-weight:600; font-size:0.9em;color: #0E61AC;">函数</div>
+              <div style="margin-top:0.5rem; font-size:0.8em; font-weight:500;">Table.SelectRows</div>
+            </div>
+            <div style="width:32%;">
+              <div style="background:#e3f2fd; padding:0.5rem; border-radius:4px; font-weight:600; font-size:0.9em;color: #0E61AC;">输入表</div>
+              <div style="margin-top:0.5rem; font-size:0.8em; font-weight:500;">上一步结果</div>
+            </div>
+            <div style="width:32%;">
+              <div style="background:#e3f2fd; padding:0.5rem; border-radius:4px; font-weight:600; font-size:0.9em;color: #0E61AC;">参数</div>
+              <div style="margin-top:0.5rem; font-size:0.8em; font-weight:500;">each [列]>0</div>
+            </div>
+          </div>
+          <div style="text-align:center; background:white; padding:0.8rem; border-radius:6px; font-size:0.9em; font-weight:500;">
+            = <span style="color:#4285f4; font-weight:600;">函数</span>(<span style="color:#34a853; font-weight:600;">输入表</span>, <span style="color:#fbbc05; font-weight:600;">参数</span>)
+        </div>
+        <div style="background:#f1f3f4; padding:1rem; border-radius:8px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+            <div>
+              <div style="font-weight:600; margin-bottom:0.5rem; font-size:0.95em;color: #0E61AC;">🛒 添加计算列</div>
+              <div style="background:white; padding:0.6rem; border-radius:6px; line-height:1.4; font-size:0.8em; font-weight:500;">
+                = Table.AddColumn(<br>源表, “总价”, <br>each [单价]*[数量],<br>type number)
+              </div>
+            </div>
+            <div>
+              <div style="font-weight:600; margin-bottom:0.5rem; font-size:0.95em;color: #0E61AC;">🔍 分组聚合</div>
+              <div style="background:white; padding:0.6rem; border-radius:6px; line-height:1.4; font-size:0.8em; font-weight:500;">
+                         = Table.Group(<br> 源表, “地区”,   {{“总销售额”, <br>each List.Sum([销售额]), type number}})               
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    </div>
+  `,
+  summary: 'M表达式=函数(输入表,参数)，注意大小写敏感、参数顺序和列引用格式'
+},
+{ 
+  title: "M 语言 · 高级编辑器", 
+  subtitle: "查看与理解代码的核心窗口", 
+  customHtml: `
+    <div class="split-layout">
+      <div class="split-left">
+        ${magazineBlockHtml({
+          title:"<strong>🖥️ 高级编辑器</strong><br><br>",
+          items:[
+            "<strong>高级编辑器：</strong>查看完整查询代码",
+            "<strong>仅需查看，</strong>不要求从零编写",
+            "<strong>复用代码片段，</strong>处理新的相似需求的文件",
+            "<strong>代码注释：</strong>可以通过编写注释，快速回忆步骤逻辑"
+          ]
+        })}        
+<div style="solid rgba(14,97,172,0.15); font-size:0.85rem; color:var(--color-text-medium); font-weight:600;"><br>如何在Power Query中找到高级编辑器</div>
+
+<div style="display: flex; background: #f3f3f3; color: black; padding: 6px 10px; border-bottom: 1px solid #d4d4d4; font-size: 12px;">
+<span style="padding: 3px 6px; border-radius: 2px;">File</span>
+<span style="padding: 3px 6px; background: white; border-bottom: 2px solid #217346; border-radius: 2px;">Home</span>
+<span style="padding: 3px 6px; border-radius: 2px;">Transform</span>
+<span style="padding: 3px 6px; border-radius: 2px;">Add Column</span>
+<span style="padding: 3px 6px; border-radius: 2px;">View</span>
+</div>
+ 
+<div style="padding: 12px; background: white; border-radius: 0 0 4px 4px;">
+<div style="display: flex; gap: 8px; margin-bottom: 10px; justify-content: left; font-size: 12px;">
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;">
+      Close & Load
+</button>
+<button style="padding: 5px 10px; background: #e6e6e6; border: 1px solid #d4d4d4; font-size: 11px; border-radius: 4px;border-bottom: 2px solid #217346; ">
+      Advance Editor
+</button>
+
+</div></div></div>
+      
+      <div class="split-right">
+        <div class="flow-section-title"><strong>📝 let...in 结构示例</strong></div>
+        <div class="let-in-block">     
+let
+//读取销售表数据 
+   Source = Excel.CurrentWorkbook(){[Name="销售表"]}[Content],
+//金额列转换为数值格式
+   ChangedType = Table.TransformColumnTypes(Source, {"金额", type number}}), 
+//筛选金额列大于0的数据
+   FilteredRows = Table.SelectRows(ChangedType, each [金额] > 0)         
+in
+   FilteredRows
+        
+        </div>
+          <div class="col-note">💡 <strong>let</strong>定义变量，<strong>in</strong>返回结果，每行结尾的逗号不可省略</div>
+      </div>
+    </div>
+  `,
+  summary: '高级编辑器是理解与调试 M 代码的窗口，let...in 结构是 M 语言的骨架。'
+},
+
+                { title: "M语言 · 参数化查询", subtitle: "动态控制数据源，灵活适应变化", customHtml: `<div class="split-layout"><div class="split-left">${magazineBlockHtml({title:"⚙️ 让数据源路径“活”起来<br><br>",items:["命名单元格联动读取路径","M代码中使用参数","根据名称，日期或部门筛选文件"]})}<div style="font-size:0.9rem;color:#5C4D3C">🔗 举例：<br><br><p style="text-indent: 2em;">① 重命名单元格A1为“PATH”<strong>（不可直接引用A1，会报错）</strong><p style="text-indent: 2em;">② PATH=C:/... /Power Query Training/实战案例1<p style="text-indent: 2em;">③ 复制右边M代码至高级编辑器<p style="text-indent: 2em;"><p style="text-indent: 2em;">④ 单元格定义筛选的参数，如<strong>Month</strong><p style="text-indent: 2em;"><p style="text-indent: 2em;">⑤ 生成新的query重命名为<strong>Month</strong>并向下钻取<p style="text-indent: 2em;"><p style="text-indent: 2em;">⑥ 在source path那步下面新增筛选步骤，引用如下公式:<p style="text-indent: 2em;"><br>Table.SelectRows(SourcePath, each Text.Contains([Name], <strong>Month</strong>{0}))<p style="text-indent: 2em;"></div><div style="solid rgba(14,97,172,0.15); font-size:0.85rem; color:var(--color-text-medium); font-weight:600;"></div><div class="mini-flow">
+</div></div><div class="split-right">        
+<div class="flow-section-title"><strong>📝 我常用的数据源M代码</strong></div>
+<div class="let-in-block">
+let
+//读取单元格数据源路径 
+   SourcePath = Folder.Files(Excel.CurrentWorkbook(){[Name="PATH"]}[Content]{0}[Column1]),
+//读取所有Excel文件
+   AddData = Table.AddColumn(SourcePath, "FileData", 
+     each
+       try Excel.Workbook([Content], null, true){0}[Data]
+       otherwise #table({}, {})
+   ),
+//合并所有Excel文件
+   Combine = Table.Combine(AddData[FileData])
+in
+   Combine
+</div><div class="col-note">💡 是否需要筛选按实际情况在source path之后增加步骤</div></div></div></div>`, summary: '参数化查询让数据获取更加灵活，通过单元格引用即可动态控制数据源。' },
+
+                { title: "总结 · 学习建议", subtitle: "持续进阶的五个习惯", summary: null, customHtml: `<div class="advice-wrapper"><div class="advice-row"><div class="advice-card-new"><span class="advice-icon">🖐️</span><div class="advice-title">边学边练</div><div class="advice-desc">跟着真实数据练习</div></div><div class="advice-card-new"><span class="advice-icon">🤖</span><div class="advice-title">多做项目</div><div class="advice-desc">从简到复杂</div></div><div class="advice-card-new"><span class="advice-icon">👀</span><div class="advice-title">勤用预览</div><div class="advice-desc">随时查看结果</div></div></div><div class="advice-row"><div class="advice-card-new"><span class="advice-icon">📝</span><div class="advice-title">多总结步骤</div><div class="advice-desc">形成自己的模板</div></div><div class="advice-card-new"><span class="advice-icon">🔄</span><div class="advice-title">持续复用</div><div class="advice-desc">效率越来越高</div></div></div><div style="text-align:center; margin-top:1rem; font-weight:700; color:#0E61AC; font-size:0.95rem;">🫵<br><br>如果你只想快一点，Excel就够了；<br>如果你不想重复做，PQ就一定要会！</div></div>` },
+                
+{
+  "title": "Thank You",
+  "type": "end",
+  "summary": null,
+  "customHtml": `<div class="closing-decoration"></div>
+<div class="closing-decoration-2"></div>
+<div class="accent-line" style="margin: 0 auto 1.5rem;"></div>
+<h1>Thank You</h1>
+<a href="#" class="cta-btn">🏅 现在，去刷新吧</a>
+<p class="closing-contact">
+  Questions and conversation welcome</a>
+</p>`
+}
+            ];
+
+            const vp = document.getElementById('slidesViewport');
+            const progressFill = document.getElementById('progressFill');
+            let ci = 0, allSlides = [];
+
+            function updatePageCounter() {
+                document.getElementById('pageCounter').textContent = `${ci+1} / ${slides.length}`;
+                if (progressFill) progressFill.style.width = `${((ci+1)/slides.length)*100}%`;
+                buildToc();
+            }
+
+            function renderSlides() {
+                vp.innerHTML = '';
+                slides.forEach((s, idx) => {
+                    const div = document.createElement('div');
+                    let slideClass = 'slide';
+                    if (idx === 0) slideClass += ' active';
+                    if (s.type === 'cover') slideClass += ' layout-cover';
+                    if (s.type === 'end') slideClass += ' layout-closing';
+                    if (s.type === 'toc') slideClass += ' layout-toc';  // 新增目录类型
+                    div.className = slideClass;
+                    div.dataset.index = idx;
+                    let h = '';
+                    if (s.type === 'cover') {
+                        h = s.customHtml || '';
+                    } else if (s.type === 'end') {
+                        h = s.customHtml || '';
+                    } else if (s.type === 'toc') {
+                        // 目录页直接使用 customHtml，但需要包裹必要的容器以保持样式一致
+                        h = s.customHtml || '';
+                    } else {
+                        h += `<div class="page-title-block"><div class="page-title">${s.title}</div>`;
+                        if (s.subtitle) h += `<div class="page-subtitle">${s.subtitle}</div>`;
+                        h += `</div><div class="content-area">`;
+                        if (s.customHtml) h += s.customHtml;
+                        h += `</div>`;
+                        if (s.summary) h += `<div class="highlight-bar">${s.summary}</div>`;
+                    }
+                    div.innerHTML = h;
+                    vp.appendChild(div);
+                });
+                allSlides = document.querySelectorAll('.slide');
+                applyCodeHighlighting();
+                attachQuizListeners();
+                allSlides.forEach(slide => {
+                    slide.addEventListener('transitionend', (e) => {
+                        if (e.propertyName === 'opacity' || e.propertyName === 'transform') slide.classList.remove('exit');
+                    });
+                });
+                updatePageCounter();
+                buildToc();
+            }
+
+            function attachQuizListeners() {
+                document.querySelectorAll('.quiz-option').forEach(opt => {
+                    opt.addEventListener('click', function() {
+                        const parent = this.parentElement;
+                        const resultEl = parent.querySelector('.quiz-result');
+                        const correct = this.getAttribute('data-answer');
+                        const selected = this.textContent.trim().charAt(0);
+                        parent.querySelectorAll('.quiz-option').forEach(o => o.classList.remove('correct', 'wrong', 'selected'));
+                        this.classList.add('selected');
+                        if (selected === correct) {
+                            this.classList.add('correct');
+                            resultEl.innerHTML = '✅ 正确！🎉';
+                            resultEl.style.color = 'var(--color-accent-green)';
+                        } else {
+                            this.classList.add('wrong');
+                            resultEl.innerHTML = `❌ 不正确，答案是 ${correct}`;
+                            resultEl.style.color = 'var(--color-accent-red)';
+                        }
+                    });
+                });
+            }
+
+            window.goToSlide = function(index) {
+                if (index < 0 || index >= allSlides.length || index === ci) return;
+                const currentSlide = allSlides[ci];
+                currentSlide.classList.remove('active');
+                currentSlide.classList.add('exit');
+                const newSlide = allSlides[index];
+                newSlide.classList.remove('exit');
+                newSlide.classList.add('active');
+                ci = index;
+                updatePageCounter();
+                document.getElementById('tocPanel').classList.remove('active');
+            };
+
+            document.getElementById('prevSlideBtn').addEventListener('click', () => {
+                if (ci > 0) goToSlide(ci - 1);
+            });
+            document.getElementById('nextSlideBtn').addEventListener('click', () => {
+                if (ci < allSlides.length - 1) goToSlide(ci + 1);
+            });
+
+window.addEventListener('keydown', (e) => {
+  // 🔹 1. 忽略模态框打开时、以及聚焦在可编辑元素内的情况
+  const activeEl = document.activeElement;
+  const isEditing = ['INPUT', 'TEXTAREA', 'SELECT'].some(tag => 
+    activeEl?.tagName === tag
+  ) || activeEl?.hasAttribute?.('contenteditable');
+
+  if (
+    document.getElementById('joinModalOverlay')?.classList.contains('active') ||
+    isEditing
+  ) return;
+
+  // 🔹 2. 安全获取当前幻灯片索引（推荐使用 data 属性统一管理状态）
+  const getCurrentIndex = () => {
+    const idx = parseInt(document.body.getAttribute('data-current-slide') || '0', 10);
+    return isNaN(idx) ? 0 : Math.max(0, idx);
+  };
+
+  const setCurrentIndex = (idx) => {
+    const clamped = Math.max(0, Math.min(idx, allSlides.length - 1));
+    document.body.setAttribute('data-current-slide', clamped.toString());
+    return clamped;
+  };
+
+  const ci = getCurrentIndex();
+  const maxIndex = allSlides.length - 1;
+
+  // 🔹 3. 键映射表：语义化 + 易扩展（支持组合键）
+  const keyActions = {
+    // 方向键 & 翻页键 → 偏移量（+1 下一页，-1 上一页，0=跳首页，-999=跳末页）
+    'ArrowRight': 1,
+    'ArrowDown': 1,
+    'ArrowLeft': -1,
+    'ArrowUp': -1,
+    'PageDown': 5,     // 可配置：按一次跳 5 页（适合长演示）
+    'PageUp': -5,
+    'Home': 0,
+    'End': -999,       // 特殊标记：表示“跳转到最后”
+    ' ': e.shiftKey ? -1 : 1,  // ✅ 空格键：默认下一页；Shift+空格 → 上一页
+  };
+
+  const action = keyActions[e.key];
+
+  // 🔹 4. 若未命中任何快捷键，直接退出
+  if (action === undefined) return;
+
+  // 🔹 5. 执行翻页逻辑
+  e.preventDefault(); // 阻止默认行为（滚动 / 输入等）
+
+  let nextIndex;
+  if (action === 0) {
+    nextIndex = 0; // Home
+  } else if (action === -999) {
+    nextIndex = maxIndex; // End
+  } else {
+    nextIndex = ci + action;
+  }
+
+  // 🔹 6. 边界校验 + 执行跳转
+  if (nextIndex >= 0 && nextIndex <= maxIndex) {
+    setCurrentIndex(nextIndex);
+    goToSlide(nextIndex);
+  }
+  // ⚠️ 超出边界时静默处理（不报错、不跳转），符合用户预期
+});
+
+            const tocToggle = document.getElementById('tocToggle');
+            const tocPanel = document.getElementById('tocPanel');
+            function buildToc() {
+                tocPanel.innerHTML = '';
+                slides.forEach((s, i) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'toc-item' + (i === ci ? ' current' : '');
+                    btn.textContent = `${i+1}. ${s.title}`;
+                    btn.addEventListener('click', (e) => { e.stopPropagation(); goToSlide(i); });
+                    tocPanel.appendChild(btn);
+                });
+            }
+            tocToggle.addEventListener('click', (e) => { e.stopPropagation(); tocPanel.classList.toggle('active'); if (tocPanel.classList.contains('active')) buildToc(); });
+            document.addEventListener('click', (e) => { if (!tocPanel.contains(e.target) && e.target !== tocToggle) tocPanel.classList.remove('active'); });
+
+            renderSlides();
+        })();
+    </script>
+</body>
+</html>
